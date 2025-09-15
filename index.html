@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hero Zero — Rozbudowana Wersja</title>
+<style>
+body {
+    margin:0;
+    font-family: Arial, sans-serif;
+    background:#111;
+    color:#fff;
+    overflow-x:hidden;
+}
+#game-container {
+    max-width: 1280px;
+    margin: 16px auto;
+    padding: 16px;
+    background: rgba(0,0,0,0.85);
+    border-radius: 12px;
+}
+h1 { text-align:center; margin-bottom:16px; }
+.topbar {
+    display:flex;
+    flex-wrap:wrap;
+    gap:12px;
+    justify-content:center;
+    margin-bottom:12px;
+}
+.stat-box {
+    background: rgba(255,255,255,0.05);
+    padding:8px 12px;
+    border-radius:8px;
+    min-width:140px;
+}
+.stat-box strong { display:block; color:#ffd700; margin-bottom:2px; }
+.bar-container {
+    width: 100%;
+    background: rgba(255,255,255,0.12);
+    border-radius: 12px;
+    height:14px;
+    overflow:hidden;
+}
+.bar {
+    height: 14px;
+    transition: width 0.35s;
+}
+.hp-bar { background: linear-gradient(90deg,#d9534f,#8b0000); height:18px; border-radius:10px; }
+.energy-bar { background: linear-gradient(90deg,#f0ad4e,#c97f00); }
+.mana-bar { background: linear-gradient(90deg,#5bc0de,#00788a); }
+.xp-bar { background: linear-gradient(90deg,#7cff7c,#2da12d); }
+#main { display:flex; flex-wrap:wrap; justify-content:center; gap:16px; }
+#left, #center, #right {
+    background: rgba(255,255,255,0.03);
+    padding:12px;
+    border-radius:10px;
+}
+#left { width:250px; }
+#center { width:550px; }
+#right { width:300px; }
+#battlefield {
+    position: relative;
+    height:280px;
+    margin-bottom:12px;
+    background: linear-gradient(180deg, rgba(0,0,0,0.3), rgba(0,0,0,0.5));
+    border-radius:8px;
+    overflow:hidden;
+}
+#player,#enemy {
+    width: 120px; height:120px;
+    position:absolute; top:70px;
+    background-size:contain;
+    background-repeat:no-repeat;
+    will-change: transform;
+}
+#player { left:60px; animation:idlePlayer 1s infinite alternate; }
+#enemy { right:60px; animation:idleEnemy 1s infinite alternate; }
+@keyframes idlePlayer { 0%{transform:translateY(0)}100%{transform:translateY(-8px)} }
+@keyframes idleEnemy { 0%{transform:translateY(0)}100%{transform:translateY(-8px)} }
+button {
+    padding:6px 12px;
+    margin:3px;
+    border-radius:8px;
+    border:none;
+    cursor:pointer;
+    font-weight:600;
+}
+.btn-primary { background:#2196F3; color:white; }
+.btn-green { background:#4CAF50; color:white; }
+.btn-red { background:#d9534f; color:white; }
+.btn-yellow { background:#f0ad4e; color:#111; }
+.muted { background: rgba(255,255,255,0.06); color:#ddd; }
+.mission,.item { background: rgba(255,255,255,0.04); margin:6px 0; padding:8px; border-radius:8px; text-align:left; }
+.character { width:80px; height:80px; margin:6px; cursor:pointer; border-radius:8px; background-size:contain; background-repeat:no-repeat; border:2px solid transparent; display:inline-block; }
+.character.selected { border-color:#ffd700; box-shadow:0 0 12px #ffd700; transform:scale(1.03); }
+.attack-effect,.special-effect,.particle {
+    position:absolute; border-radius:50%; pointer-events:none; transform-origin:center;
+}
+.attack-effect { width:36px; height:36px; background: radial-gradient(circle,#fff176,#ffd54f); animation:attackAnim 0.45s forwards; }
+.special-effect { width:110px; height:110px; background: radial-gradient(circle,#ffb74d, transparent); animation:explode 0.7s forwards; }
+.particle { width:8px; height:8px; background:#9be7ff; animation:particleAnim 0.9s forwards; opacity:0; }
+@keyframes attackAnim { 0%{transform:translateX(0) scale(1); opacity:1}100%{transform:translateX(160px) scale(0.5); opacity:0} }
+@keyframes explode { 0%{transform:scale(0); opacity:1}100%{transform:scale(2); opacity:0} }
+@keyframes particleAnim { 0%{transform:translate(0,0) scale(1); opacity:1}100%{transform:translate(50px,-40px) scale(0); opacity:0} }
+.skill-btn { display:block; width:100%; margin:6px 0; text-align:left; padding:8px; background:rgba(255,255,255,0.04); border-radius:8px; color:#fff; }
+.skill-btn.locked { opacity:0.45; cursor:not-allowed; }
+.upgrade-row { display:flex; justify-content:space-between; gap:8px; align-items:center; margin:6px 0; }
+</style>
+</head>
+<body>
+<div id="game-container">
+<h1>Hero Zero — Mega Rozbudowana</h1>
+<div class="topbar">
+    <div class="stat-box"><strong>Poziom <span id="level">1</span></strong>
+        <div class="small">XP: <span id="xp">0</span>/<span id="xpToNext">100</span></div>
+        <div class="bar-container"><div id="xp-bar" class="bar xp-bar" style="width:0%"></div></div>
+    </div>
+    <div class="stat-box"><strong>HP</strong>
+        <div class="small"><span id="hp-text">100/100</span></div>
+        <div class="bar-container"><div id="hp-bar" class="bar hp-bar" style="width:100%"></div></div>
+    </div>
+    <div class="stat-box"><strong>Energia</strong>
+        <div class="small"><span id="energy-text">100/100</span></div>
+        <div class="bar-container"><div id="energy-bar" class="bar energy-bar" style="width:100%"></div></div>
+    </div>
+    <div class="stat-box"><strong>Mana</strong>
+        <div class="small"><span id="mana-text">50/50</span></div>
+        <div class="bar-container"><div id="mana-bar" class="bar mana-bar" style="width:100%"></div></div>
+    </div>
+    <div class="stat-box"><strong>Złoto: <span id="gold">0</span></strong>
+        <div class="small">Skill Points: <span id="skillPoints">0</span></div>
+    </div>
+</div>
+<div id="main">
+<div id="left">
+<h3>Wybierz postać</h3>
+<div id="chars"></div>
+<h3>Ulepszenia</h3>
+<div id="upgrades"></div>
+<h3>Ekwipunek</h3>
+<div id="items"></div>
+</div>
+<div id="center">
+<div id="battlefield">
+<div id="player"></div>
+<div id="enemy"></div>
+</div>
+<div id="actions" style="display:flex; flex-wrap:wrap; justify-content:center; gap:6px;">
+<button class="btn-primary" onclick="attack()">Atak</button>
+<button class="btn-yellow" onclick="useEnergy()">Wzmocnienie (energia)</button>
+<button class="btn-primary" id="skillPowerStrike" onclick="skillPowerStrike()">Power Strike</button>
+<button class="btn-primary" id="skillHeal" onclick="skillHeal()">Heal</button>
+<button class="btn-primary" id="skillShield" onclick="skillShield()">Shield</button>
+<button class="btn-red" onclick="runAway()">Ucieczka</button>
+</div>
+<div id="message" style="margin-top:8px; min-height:40px;"></div>
+<h3>Misje</h3>
+<div id="missions"></div>
+<h3>Sklep</h3>
+<div id="shop"></div>
+</div>
+<div id="right">
+<h3>Statystyki</h3>
+<div class="stat-box"><strong>Atak: <span id="atk-stat">10</span></strong>
+<div class="small">Obrona: <span id="def-stat">0</span></div></div>
+<h4>Umiejętności</h4>
+<div id="skills-list">
+<div class="skill-btn locked" id="skill-ps">Power Strike — lvl2</div>
+<div class="skill-btn locked" id="skill-heal">Heal — lvl3</div>
+<div class="skill-btn locked" id="skill-shield">Shield — lvl4</div>
+</div>
+<h4>Porady</h4>
+<div class="small">
+- Zdobywaj XP za misje.<br>
+- Level up = punkt ulepszeń.<br>
+- Umiejętności mają wymagany lvl i cooldowny.
+</div>
+</div>
+</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+<script>
+// ---------- STAN GRACZA ----------
+let player = {
+level:1,xp:0,xpToNext:100,health:100,maxHealth:100,energy:100,maxEnergy:100,
+mana:50,maxMana:50,attack:10,defense:0,gold:0,skillPoints:0,inventory:[],img:'https://i.imgur.com/9rPchqF.png',shieldActiveUntil:0
+};
+let currentEnemy=null;
+const characters=[
+{name:'Bohater1',img:'https://i.imgur.com/9rPchqF.png'},
+{name:'Bohater2',img:'https://i.imgur.com/AfFp7pu.png'},
+{name:'Bohater3',img:'https://i.imgur.com/C6p5TQv.png'}
+];
+const missionsData=[
+{name:"Potwór leśny",hp:15,rewardGold:5,rewardXP:20,bg:"https://i.imgur.com/OdL0XPt.jpg"},
+{name:"Strażnik miasta",hp:28,rewardGold:12,rewardXP:35,bg:"https://i.imgur.com/Gh5mO9I.jpg"},
+{name:"Czarodziej",hp:22,rewardGold:10,rewardXP:30,bg:"https://i.imgur.com/2wFh3yY.jpg"},
+{name:"Boss — Smoczy Łowca",hp:80,rewardGold:40,rewardXP:120,bg:"https://i.imgur.com/8h2nqLr.jpg"}
+];
+let skillCooldowns={powerStrike:0,heal:0,shield:0};
+
+// ---------- INICJALIZACJA ----------
+function initUI(){
+const charsDiv=document.getElementById('chars');
+charsDiv.innerHTML='';
+characters.forEach((c,i)=>{
+let el=document.createElement('div');
+el.className='character'+(i===0?' selected':'');
+el.style.backgroundImage=`url('${c.img}')`;
+el.title=c.name;
+el.onclick=()=>{ selectCharacter(i); };
+charsDiv.appendChild(el);
+});
+initMissions();
+initUpgrades();
+initShop();
+updateAllUI();
+document.getElementById('player').style.backgroundImage=`url('${player.img}')`;
+loadGame();
+}
+function updateAllUI(){
+document.getElementById('level').innerText=player.level;
+document.getElementById('xp').innerText=player.xp;
+document.getElementById('xpToNext').innerText=player.xpToNext;
+document.getElementById('xp-bar').style.width=Math.min(100,Math.floor((player.xp/player.xpToNext)*100))+'%';
+document.getElementById('hp-text').innerText=`${player.health}/${player.maxHealth}`;
+document.getElementById('hp-bar').style.width=Math.max(0,Math.floor((player.health/player.maxHealth)*100))+'%';
+document.getElementById('energy-text').innerText=`${player.energy}/${player.maxEnergy}`;
+document.getElementById('energy-bar').style.width=Math.max(0,Math.floor((player.energy/player.maxEnergy)*100))+'%';
+document.getElementById('mana-text').innerText=`${player.mana}/${player.maxMana}`;
+document.getElementById('mana-bar').style.width=Math.max(0,Math.floor((player.mana/player.maxMana)*100))+'%';
+document.getElementById('atk-stat').innerText=player.attack;
+document.getElementById('def-stat').innerText=player.defense;
+document.getElementById('gold').innerText=player.gold;
+document.getElementById('skillPoints').innerText=player.skillPoints;
+updateSkillsUI();
+updateInventory();
+saveGame();
+}
+function showMessage(text){document.getElementById('message').innerText=text;}
+function selectCharacter(index){player.img=characters[index].img;document.getElementById('player').style.backgroundImage=`url('${player.img}')`;document.querySelectorAll('.character').forEach((c,i)=>c.classList.toggle('selected',i===index));showMessage(`Wybrano ${characters[index].name}`);}
+
+// ---------- MISJE ----------
+function initMissions(){
+const missions=document.getElementById('missions');
+missions.innerHTML='';
+missionsData.forEach((m,i)=>{
+let d=document.createElement('div');
+d.className='mission';
+d.innerHTML=`<strong>${m.name}</strong><div class="small">HP: ${m.hp} • Nagroda: ${m.rewardGold} zł • XP: ${m.rewardXP}</div>
+<div style="margin-top:6px"><button class="btn-green" onclick="startMission(${i})">Rozpocznij</button></div>`;
+missions.appendChild(d);
+});
+}
+function startMission(index){
+const m=missionsData[index];
+currentEnemy={name:m.name,health:m.hp,maxHealth:m.hp,attack:Math.max(4,Math.floor(m.hp/3)),rewardGold:m.rewardGold,rewardXP:m.rewardXP,bg:m.bg};
+document.getElementById('enemy').style.backgroundImage="url('https://i.imgur.com/J2b6qle.png')";
+document.getElementById('enemy').style.opacity=1;
+document.body.style.backgroundImage=`url('${m.bg}')`;
+showMessage(`Misja: ${m.name} — walcz!`);
+}
+
+// ---------- ATAKI ----------
+function attack(){
+if(!currentEnemy){showMessage('Najpierw rozpocznij misję!');return;}
+createEffect(document.getElementById('player'),document.getElementById('enemy'),'attack');
+let dmg=Math.max(1,player.attack-Math.floor(currentEnemy.attack*0.1));
+currentEnemy.health-=dmg;
+showMessage(`Zadajesz ${dmg} obrażeń. Przeciwnik: ${Math.max(0,currentEnemy.health)} HP.`);
+createParticles(document.getElementById('enemy'));
+if(currentEnemy.health<=0){winEnemy();}else{setTimeout(enemyTurn,550);}
+updateAllUI();
+}
+function enemyTurn(){
+if(!currentEnemy) return;
+let dmg=currentEnemy.attack;
+if(player.shieldActiveUntil && Date.now()<player.shieldActiveUntil) dmg=Math.floor(dmg*0.5);
+dmg=Math.max(1,dmg-player.defense);
+player.health-=dmg;
+if(player.health<0)player.health=0;
+showMessage(`Przeciwnik kontratakuje: ${dmg} obrażeń. HP: ${player.health}`);
+createParticles(document.getElementById('player'));
+if(player.health<=0){showMessage('Zostałeś pokonany!');currentEnemy=null;document.body.style.backgroundImage="url('https://i.imgur.com/Qw7npIg.jpg')";}
+updateAllUI();
+}
+
+// ---------- SPECJALNE UMIEJETNOSCI ----------
+function useEnergy(){
+if(player.energy<20){showMessage('Za mało energii!');return;}
+player.energy-=20;
+player.attack+=5;
+showMessage('Użyto energii — atak +5 przez 5s');
+updateAllUI();
+setTimeout(()=>{player.attack-=5;updateAllUI();},5000);
+}
+function skillPowerStrike(){
+if(player.level<2){showMessage('Power Strike odblokowany na lvl2');return;}
+if(!currentEnemy){showMessage('Najpierw misja!');return;}
+if(Date.now()<skillCooldowns.powerStrike){showMessage('Power Strike w cooldown');return;}
+if(player.mana<15){showMessage('Za mało many');return;}
+player.mana-=15;
+let dmg=Math.max(2,player.attack*2-Math.floor(currentEnemy.attack*0.1));
+currentEnemy.health-=dmg;
+showMessage(`Power Strike: ${dmg} obrażeń. HP przeciwnika: ${Math.max(0,currentEnemy.health)}`);
+createEffect(document.getElementById('player'),document.getElementById('enemy'),'special');
+skillCooldowns.powerStrike=Date.now()+7000;
+updateAllUI();
+if(currentEnemy.health<=0){winEnemy();}else{setTimeout(enemyTurn,600);}
+}
+function skillHeal(){
+if(player.level<3){showMessage('Heal odblokowany na lvl3');return;}
+if(Date.now()<skillCooldowns.heal){showMessage('Heal w cooldown');return;}
+if(player.mana<20){showMessage('Za mało many');return;}
+player.mana-=20;
+let heal=Math.min(player.maxHealth-player.health,30+player.level*2);
+player.health+=heal;
+showMessage(`Heal: odzyskano ${heal} HP`);
+skillCooldowns.heal=Date.now()+10000;
+updateAllUI();
+}
+function skillShield(){
+if(player.level<4){showMessage('Shield odblokowany na lvl4');return;}
+if(Date.now()<skillCooldowns.shield){showMessage('Shield w cooldown');return;}
+player.shieldActiveUntil=Date.now()+8000;
+showMessage('Shield aktywny na 8 sekund — obrażenia zmniejszone o 50%');
+skillCooldowns.shield=Date.now()+15000;
+updateAllUI();
+}
+
+// ---------- EFEKTY ----------
+function createEffect(fromEl,toEl,type){
+let eff=document.createElement('div');
+eff.className=type==='attack'?'attack-effect':'special-effect';
+document.getElementById('battlefield').appendChild(eff);
+let f=fromEl.getBoundingClientRect();
+let t=toEl.getBoundingClientRect();
+let bf=document.getElementById('battlefield').getBoundingClientRect();
+let dx=f.left-bf.left,dy=f.top-bf.top;
+let tx=t.left-bf.left,ty=t.top-bf.top;
+eff.style.left=dx+'px'; eff.style.top=dy+'px';
+gsap.to(eff,{duration:0.5,x:tx-dx,y:ty-dy,scale:type==='attack'?0.5:2,opacity:0,onComplete:()=>{eff.remove();}});
+}
+function createParticles(target){
+for(let i=0;i<8;i++){
+let p=document.createElement('div');p.className='particle';
+document.getElementById('battlefield').appendChild(p);
+let rect=target.getBoundingClientRect();let bf=document.getElementById('battlefield').getBoundingClientRect();
+p.style.left=(rect.left-bf.left+60)+'px'; p.style.top=(rect.top-bf.top+60)+'px';
+gsap.to(p,{x:(Math.random()-0.5)*50,y:(Math.random()-0.5)*50,opacity:0,duration:0.9,onComplete:()=>p.remove()});
+}}
+function winEnemy(){
+showMessage(`Pokonano ${currentEnemy.name}! Złoto: ${currentEnemy.rewardGold}, XP: ${currentEnemy.rewardXP}`);
+player.gold+=currentEnemy.rewardGold;
+gainXP(currentEnemy.rewardXP);
+currentEnemy=null;
+document.getElementById('enemy').style.opacity=0;
+document.body.style.backgroundImage="url('https://i.imgur.com/Qw7npIg.jpg')";
+updateAllUI();
+}
+
+// ---------- POSTEP / LEVEL ----------
+function gainXP(amount){
+player.xp+=amount;
+while(player.xp>=player.xpToNext){
+player.xp-=player.xpToNext;
+player.level++;
+player.skillPoints++;
+player.xpToNext=Math.floor(player.xpToNext*1.25);
+player.maxHealth+=10;
+player.health=player.maxHealth;
+player.attack+=2;
+player.maxEnergy+=5;
+player.energy=player.maxEnergy;
+player.maxMana+=3;
+player.mana=player.maxMana;
+showMessage(`Poziom wyższy! Teraz lvl ${player.level}`);
+}
+updateAllUI();
+}
+
+// ---------- SKLEP / INWENTARZ ----------
+function initShop(){
+const shop=document.getElementById('shop');
+shop.innerHTML='';
+let items=[{name:'Mikstura HP',price:15,effect:()=>{player.health=Math.min(player.health+50,player.maxHealth);showMessage('Użyto mikstury HP');updateAllUI();}},
+{name:'Mikstura Mana',price:12,effect:()=>{player.mana=Math.min(player.mana+30,player.maxMana);showMessage('Użyto mikstury Mana');updateAllUI();}},
+{name:'Mikstura Energia',price:20,effect:()=>{player.energy=Math.min(player.energy+40,player.maxEnergy);showMessage('Użyto mikstury Energii');updateAllUI();}}];
+items.forEach((it,i)=>{
+let d=document.createElement('div');d.className='item';
+d.innerHTML=`${it.name} — ${it.price} zł <button class="btn-yellow" onclick="buyItem(${i})">Kup</button>`;
+shop.appendChild(d);
+});
+window.shopItems=items;
+}
+function buyItem(i){
+let it=window.shopItems[i];
+if(player.gold<it.price){showMessage('Za mało złota!');return;}
+player.gold-=it.price;
+player.inventory.push(it);
+showMessage(`Kupiono ${it.name}`);
+updateInventory();
+updateAllUI();
+}
+function updateInventory(){
+const itemsDiv=document.getElementById('items');
+itemsDiv.innerHTML='';
+player.inventory.forEach((it,i)=>{
+let d=document.createElement('div');d.className='item';
+d.innerHTML=`${it.name} <button class="btn-green" onclick="useInventory(${i})">Użyj</button>`;
+itemsDiv.appendChild(d);
+});
+}
+function useInventory(i){player.inventory[i].effect();player.inventory.splice(i,1);updateInventory();updateAllUI();}
+
+// ---------- ULEPSZENIA ----------
+function initUpgrades(){
+const upgrades=document.getElementById('upgrades');
+upgrades.innerHTML='';
+let uls=[{name:'Atak +5',cost:1,effect:()=>{player.attack+=5;}},
+{name:'HP +20',cost:1,effect:()=>{player.maxHealth+=20;player.health+=20;}},
+{name:'Energia +10',cost:1,effect:()=>{player.maxEnergy+=10;player.energy+=10;}},
+{name:'Mana +5',cost:1,effect:()=>{player.maxMana+=5;player.mana+=5;}},
+{name:'Obrona +3',cost:1,effect:()=>{player.defense+=3;}}];
+window.upgradesList=uls;
+uls.forEach((u,i)=>{
+let div=document.createElement('div');div.className='upgrade-row';
+div.innerHTML=`<span>${u.name}</span><button class="btn-primary" onclick="buyUpgrade(${i})">Kup (${u.cost} SP)</button>`;
+upgrades.appendChild(div);
+});
+}
+function buyUpgrade(i){
+let u=window.upgradesList[i];
+if(player.skillPoints<u.cost){showMessage('Za mało punktów umiejętności!');return;}
+player.skillPoints-=u.cost;
+u.effect();
+updateAllUI();
+}
+
+// ---------- UMIEJETNOSCI ----------
+function updateSkillsUI(){
+document.getElementById('skill-ps').classList.toggle('locked',player.level<2);
+document.getElementById('skill-heal').classList.toggle('locked',player.level<3);
+document.getElementById('skill-shield').classList.toggle('locked',player.level<4);
+}
+
+// ---------- UCIECZKA ----------
+function runAway(){
+if(!currentEnemy){showMessage('Brak przeciwnika!');return;}
+showMessage('Uciekasz z walki!');
+currentEnemy=null;
+document.getElementById('enemy').style.opacity=0;
+document.body.style.backgroundImage="url('https://i.imgur.com/Qw7npIg.jpg')";
+updateAllUI();
+}
+
+// ---------- ZAPIS / WCZYTANIE ----------
+function saveGame(){localStorage.setItem('heroZeroSave',JSON.stringify(player));}
+function loadGame(){let data=localStorage.getItem('heroZeroSave');if(data){player=JSON.parse(data);updateAllUI();}}
+initUI();
+
+// ---------- AUTOMATYCZNA REGENERACJA ----------
+setInterval(()=>{player.energy=Math.min(player.maxEnergy,player.energy+1);player.mana=Math.min(player.maxMana,player.mana+1);updateAllUI();},3000);
+</script>
+</body>
+</html>
